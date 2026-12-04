@@ -1,0 +1,51 @@
+import "Srl/Console";
+import "Srl/String";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+// Creates a pipe, forks a child process that writes a message into the pipe,
+// and reads that message from the parent process.
+func main {
+    def fds: array[Int[32], 2];
+    if Posix.pipe(fds~ptr) != 0 {
+        Console.print("pipe failed\n");
+        return;
+    }
+
+    // Flush buffered output so it is not duplicated in the child.
+    Posix.flush(0);
+
+    var pid: Int[32] = Posix.fork();
+    if pid < 0 {
+        Console.print("fork failed\n");
+        return;
+    }
+
+    if pid == 0 {
+        // Child: close the read end and write the message.
+        Posix.close(fds(0));
+        var msg: CharsPtr = "Hello from the child process!";
+        Posix.writeAll(fds(1), msg, String.getLength(msg));
+        Posix.close(fds(1));
+        Posix.exitNow(0);
+    }
+
+    // Parent: close the write end and read until end of file.
+    Posix.close(fds(1));
+    def buf: array[Char, 256];
+    def received: String;
+    while true {
+        var count: ArchInt = Posix.read(fds(0), buf~ptr, 255);
+        if count <= 0 break;
+        received.append(buf~ptr, count);
+    }
+    Posix.close(fds(0));
+
+    def status: Int[32];
+    Posix.waitpid(pid, status~ptr, 0);
+    Console.print("Parent received: %s\n", received.buf);
+    Console.print("Child exit code: %d\n", (status >> 8) & 0xff);
+}
+
+main();

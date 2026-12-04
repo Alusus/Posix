@@ -1,0 +1,43 @@
+import "Srl/Console";
+import "Srl/System";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+func yesNo(b: Bool): CharsPtr {
+    if b return "yes" else return "no";
+}
+
+func main {
+    // Ignore SIGPIPE so that writing to a pipe with no reader returns an error
+    // instead of terminating the process.
+    Posix.signal(Posix.SIGPIPE, Posix.SIG_IGN);
+    def fds: array[Int[32], 2];
+    Posix.pipe(fds~ptr);
+    Posix.close(fds(0));
+    var written: Bool = Posix.writeAll(fds(1), "data", 4);
+    Console.print("Write to a pipe with no reader succeeded: %s\n", yesNo(written));
+    Posix.close(fds(1));
+    Posix.signal(Posix.SIGPIPE, Posix.SIG_DFL);
+
+    // Start a child process that keeps running until it is killed.
+    Posix.flush(0);
+    var pid: Int[32] = Posix.fork();
+    if pid == 0 {
+        while true System.sleep(100000);
+    }
+
+    // Non blocking wait: returns 0 because the child is still running.
+    def status: Int[32];
+    var result: Int[32] = Posix.waitpid(pid, status~ptr, Posix.WNOHANG);
+    Console.print("Child still running: %s\n", yesNo(result == 0));
+
+    // Kill the child and wait for it.
+    Posix.kill(pid, Posix.SIGKILL);
+    result = Posix.waitpid(pid, status~ptr, 0);
+    Console.print("Child reaped: %s\n", yesNo(result == pid));
+    // The low 7 bits of the status hold the terminating signal.
+    Console.print("Child terminated by signal: %d\n", status & 0x7f);
+}
+
+main();

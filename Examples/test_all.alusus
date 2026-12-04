@@ -1,0 +1,42 @@
+import "Srl/System";
+import "Srl/Fs";
+import "Srl/Console";
+import "Srl/Array";
+import "Srl/String";
+
+use Srl;
+
+// Runs all the examples, collects their output into result.output, and
+// compares it against expected_result.output.
+
+def files: Array[String]({
+    String("pipe.alusus"),
+    String("exec.alusus"),
+    String("signals.alusus"),
+    String("process_info.alusus"),
+    String("أنبوب.أسس"),
+    String("تنفيذ.أسس"),
+    String("إشارات.أسس"),
+    String("معلومات_العملية.أسس"),
+});
+
+def i: Int;
+for i = 0, i < files.getLength(), ++i {
+    Console.print("Running: %s\n", files(i).buf);
+    if i == 0 {
+        System.exec(String("echo \">>>>>> ") + files(i) + "\" > result.output");
+    } else {
+        System.exec(String("echo \">>>>>> ") + files(i) + "\" >> result.output");
+    }
+    System.exec(String("alusus ") + files(i) + String(" >> result.output 2>&1"));
+}
+
+var received: String = Fs.readFile("result.output");
+var expected: String = Fs.readFile("expected_result.output");
+
+if received == expected {
+    Console.print("Test successful.\n");
+} else {
+    Console.print("Test failed. Compare result.output with expected_result.output.\n");
+    System.exit(1);
+}

@@ -1,0 +1,36 @@
+import "Srl/Console";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+func yesNo(b: Bool): CharsPtr {
+    if b return "yes" else return "no";
+}
+
+func main {
+    // Process id.
+    var pid: Int[32] = Posix.getpid();
+    Console.print("Got a valid process id: %s\n", yesNo(pid > 0));
+
+    // Change the working directory then read it back.
+    def buf: array[Char, 1024];
+    if Posix.chdir("/") != 0 {
+        Console.print("chdir failed\n");
+        return;
+    }
+    var cwd: CharsPtr = Posix.getcwd(buf~ptr, 1024);
+    Console.print("Current directory: %s\n", cwd);
+
+    // Linux only: make this process receive SIGKILL when its parent dies.
+    var result: Int[32] = Posix.prctl(Posix.PR_SET_PDEATHSIG, Posix.SIGKILL);
+    Console.print("prctl succeeded: %s\n", yesNo(result == 0));
+
+    // Duplicate the stdout file descriptor and write directly to the duplicate,
+    // bypassing stdio buffers.
+    Posix.flush(0);
+    var fd: Int[32] = Posix.dup(Posix.STDOUT);
+    Posix.writeAll(fd, "Written directly to a duplicate of STDOUT\n", 42);
+    Posix.close(fd);
+}
+
+main();

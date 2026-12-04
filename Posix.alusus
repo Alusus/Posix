@@ -1,0 +1,85 @@
+/**
+ * @file Posix.alusus
+ * Declarations of POSIX functions for managing processes, file descriptors, and
+ * signals.
+ *
+ * @copyright Copyright (C) 2026 Sarmad Khalid Abdullah
+ *
+ * This file is part of Alusus Posix library.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, see <https://www.gnu.org/licenses/>.
+ */
+//==============================================================================
+
+import "Srl/String";
+
+module Posix {
+    use Srl;
+
+    def STDIN: 0;
+    def STDOUT: 1;
+    def STDERR: 2;
+
+    def POLLIN: 1;
+    def POLLERR: 8;
+    def POLLHUP: 16;
+
+    def SIGKILL: 9;
+    def SIGPIPE: 13;
+
+    // Handler values for `signal`.
+    def SIG_DFL: 0;
+    def SIG_IGN: 1;
+
+    def WNOHANG: 1;
+
+    // Linux only.
+    def PR_SET_PDEATHSIG: 1;
+
+    class PollFd {
+        def fd: Int[32];
+        def events: Int[16];
+        def revents: Int[16];
+    }
+
+    @expname[fork] func fork(): Int[32];
+    @expname[pipe] func pipe(fds: ptr[array[Int[32]]]): Int[32];
+    @expname[read] func read(fd: Int[32], buf: ptr, count: ArchWord): ArchInt;
+    @expname[write] func write(fd: Int[32], buf: ptr, count: ArchWord): ArchInt;
+    @expname[close] func close(fd: Int[32]): Int[32];
+    @expname[dup] func dup(fd: Int[32]): Int[32];
+    @expname[dup2] func dup(oldFd: Int[32], newFd: Int[32]): Int[32];
+    @expname[poll] func poll(fds: ptr[array[PollFd]], count: ArchWord, timeout: Int[32]): Int[32];
+    @expname[kill] func kill(pid: Int[32], sig: Int[32]): Int[32];
+    @expname[waitpid] func waitpid(pid: Int[32], status: ptr[Int[32]], options: Int[32]): Int[32];
+    @expname[execvp] func execvp(file: CharsPtr, argv: ptr[array[CharsPtr]]): Int[32];
+    @expname[_exit] func exitNow(code: Int[32]);
+    @expname[fflush] func flush(stream: ptr): Int[32];
+    @expname[signal] func signal(sig: Int[32], handler: ArchWord): ArchWord;
+    @expname[prctl] func prctl(option: Int[32], arg: ArchWord): Int[32];
+    @expname[getpid] func getpid(): Int[32];
+    @expname[chdir] func chdir(path: CharsPtr): Int[32];
+    @expname[getcwd] func getcwd(buf: CharsPtr, size: ArchWord): CharsPtr;
+
+    // Writes the whole buffer, retrying after partial writes. Returns false if the write fails.
+    func writeAll(fd: Int[32], buf: CharsPtr, count: ArchInt): Bool {
+        var written: ArchInt = 0;
+        while written < count {
+            var result: ArchInt = write(fd, buf~cnt(written)~ptr, (count - written)~cast[ArchWord]);
+            if result <= 0 return false;
+            written += result;
+        }
+        return true;
+    }
+}

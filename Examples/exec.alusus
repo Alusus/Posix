@@ -1,0 +1,54 @@
+import "Srl/Console";
+import "Srl/String";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+// Runs an external program in a child process and captures its standard
+// output through a pipe, using `poll` to wait for data with a timeout.
+func runAndCapture(argv: ptr[array[CharsPtr]]): String {
+    def output: String;
+    def fds: array[Int[32], 2];
+    if Posix.pipe(fds~ptr) != 0 return output;
+
+    Posix.flush(0);
+    var pid: Int[32] = Posix.fork();
+    if pid < 0 return output;
+
+    if pid == 0 {
+        // Child: redirect stdout into the pipe then replace the process image.
+        Posix.dup(fds(1), Posix.STDOUT);
+        Posix.close(fds(0));
+        Posix.close(fds(1));
+        Posix.execvp(argv~cnt(0), argv);
+        // execvp only returns on failure.
+        Posix.exitNow(127);
+    }
+
+    Posix.close(fds(1));
+    def pollFds: array[Posix.PollFd, 1];
+    pollFds(0).fd = fds(0);
+    pollFds(0).events = Posix.POLLIN;
+    def buf: array[Char, 256];
+    while true {
+        // Wait for up to 5 seconds for data.
+        var ready: Int[32] = Posix.poll(pollFds~ptr, 1, 5000);
+        if ready <= 0 break; // Timeout or error.
+        if (pollFds(0).revents & (Posix.POLLIN | Posix.POLLHUP)) == 0 break;
+        var count: ArchInt = Posix.read(fds(0), buf~ptr, 256);
+        if count <= 0 break; // End of file.
+        output.append(buf~ptr, count);
+    }
+    Posix.close(fds(0));
+
+    def status: Int[32];
+    Posix.waitpid(pid, status~ptr, 0);
+    return output;
+}
+
+def argv: array[CharsPtr, 4];
+argv(0) = "echo";
+argv(1) = "Hello";
+argv(2) = "from echo";
+argv(3) = 0;
+Console.print("Captured: %s", runAndCapture(argv~ptr).buf);

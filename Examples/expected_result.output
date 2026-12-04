@@ -1,0 +1,30 @@
+>>>>>> pipe.alusus
+Parent received: Hello from the child process!
+Child exit code: 0
+>>>>>> exec.alusus
+Captured: Hello from echo
+>>>>>> signals.alusus
+Write to a pipe with no reader succeeded: no
+Child still running: yes
+Child reaped: yes
+Child terminated by signal: 9
+>>>>>> process_info.alusus
+Got a valid process id: yes
+Current directory: /
+prctl succeeded: yes
+Written directly to a duplicate of STDOUT
+>>>>>> أنبوب.أسس
+استلمت العملية الأصل: مرحبا من العملية الفرع!
+رمز خروج العملية الفرع: 0
+>>>>>> تنفيذ.أسس
+المخرجات الملتقطة: مرحبا من echo
+>>>>>> إشارات.أسس
+نجحت الكتابة في أنبوب بلا قارئ: لا
+العملية الفرع ما زالت تعمل: نعم
+تم حصاد العملية الفرع: نعم
+أُنهيت العملية الفرع بالإشارة: 9
+>>>>>> معلومات_العملية.أسس
+رقم العملية صالح: نعم
+المجلد الحالي: /
+نجح التحكم بالعملية: نعم
+كُتب مباشرة في نسخة من المخرج القياسي
