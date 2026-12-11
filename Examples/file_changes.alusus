@@ -1,0 +1,50 @@
+import "Srl/Console";
+import "Srl/String";
+import "Srl/Fs";
+import "Srl/System";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+func yesNo(b: Bool): CharsPtr {
+    if b return "yes" else return "no";
+}
+
+func getMilliseconds(): Int[64] {
+    def time: Posix.TimeSpec;
+    Posix.getClockTime(Posix.CLOCK_MONOTONIC, time~ptr);
+    return time.sec * 1000 + time.nsec / 1000000;
+}
+
+func main {
+    var start: Int[64] = getMilliseconds();
+
+    // Watch a new folder for files that are created, or closed after writing.
+    var dir: CharsPtr = "/tmp/alusus_posix_file_changes";
+    System.exec("rm -rf /tmp/alusus_posix_file_changes");
+    Fs.makeDir(dir);
+    var fd: Int[32] = Posix.inotifyInit(Posix.IN_CLOEXEC);
+    var wd: Int[32] = Posix.inotifyAddWatch(fd, dir, (Posix.IN_CREATE | Posix.IN_CLOSE_WRITE)~cast[Word[32]]);
+    Console.print("Watching: %s\n", yesNo(wd >= 0));
+
+    Fs.createFile("/tmp/alusus_posix_file_changes/notes.txt", "Hello", 5);
+
+    // Read the events. Each one is followed by the name of the file it's about.
+    def buf: array[Char, 4096];
+    var count: ArchInt = Posix.read(fd, buf~ptr, 4096);
+    var offset: ArchInt = 0;
+    while offset < count {
+        def event: ref[Posix.InotifyEvent](buf(offset)~ptr~cast[ptr[Posix.InotifyEvent]]~cnt);
+        var name: CharsPtr = (buf(offset)~ptr~cast[ArchInt] + Posix.InotifyEvent~size)~cast[CharsPtr];
+        if (event.mask & Posix.IN_CREATE) != 0 Console.print("Created: %s\n", name);
+        if (event.mask & Posix.IN_CLOSE_WRITE) != 0 Console.print("Written: %s\n", name);
+        offset += Posix.InotifyEvent~size + event.len~cast[ArchInt];
+    }
+    Posix.inotifyRmWatch(fd, wd);
+    Posix.close(fd);
+    System.exec("rm -rf /tmp/alusus_posix_file_changes");
+
+    Console.print("Took less than 10 seconds: %s\n", yesNo(getMilliseconds() - start < 10000));
+}
+
+main();

@@ -1,0 +1,51 @@
+import "Srl/Console";
+import "Srl/String";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+func main {
+    var path: CharsPtr = "/tmp/alusus_posix_example.sock";
+    def address: Posix.UnixSocketAddress;
+    Posix.makeUnixSocketAddress(path, address);
+
+    // The server: remove a socket file left from an earlier run, then listen.
+    var server: Int[32] = Posix.socket(Posix.AF_UNIX, Posix.SOCK_STREAM, 0);
+    Posix.unlink(path);
+    if Posix.bind(server, address~ptr, Posix.UnixSocketAddress~size) != 0 || Posix.listen(server, 1) != 0 {
+        Console.print("Failed to listen.\n");
+        return;
+    }
+    Posix.setCloseOnExec(server);
+
+    // The client, in a child process, connects and sends a message.
+    Posix.flush(0);
+    var pid: Int[32] = Posix.fork();
+    if pid == 0 {
+        var client: Int[32] = Posix.socket(Posix.AF_UNIX, Posix.SOCK_STREAM, 0);
+        if Posix.connect(client, address~ptr, Posix.UnixSocketAddress~size) != 0 Posix.exitNow(1);
+        Posix.writeAll(client, "Hello over a Unix socket", 24);
+        Posix.close(client);
+        Posix.exitNow(7);
+    }
+
+    var connection: Int[32] = Posix.accept(server, 0, 0);
+    def buf: array[Char, 256];
+    def received: String;
+    while true {
+        var count: ArchInt = Posix.read(connection, buf~ptr, 255);
+        if count <= 0 break;
+        received.append(buf~ptr, count);
+    }
+    Console.print("Received: %s\n", received.buf);
+    Posix.close(connection);
+    Posix.close(server);
+    Posix.unlink(path);
+
+    def status: Int[32];
+    Posix.waitpid(pid, status~ptr, 0);
+    if Posix.didExit(status) Console.print("The client exited with code %d\n", Posix.getExitCode(status));
+    if Posix.wasSignaled(status) Console.print("The client was killed by signal %d\n", Posix.getTermSignal(status));
+}
+
+main();

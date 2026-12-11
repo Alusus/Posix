@@ -14,10 +14,16 @@ def files: Array[String]({
     String("exec.alusus"),
     String("signals.alusus"),
     String("process_info.alusus"),
+    String("file_changes.alusus"),
+    String("unix_socket.alusus"),
+    String("file_positions.alusus"),
     String("أنبوب.أسس"),
     String("تنفيذ.أسس"),
     String("إشارات.أسس"),
     String("معلومات_العملية.أسس"),
+    String("تغييرات_الملفات.أسس"),
+    String("مقبس_يونكس.أسس"),
+    String("مواضع_الملفات.أسس"),
 });
 
 def i: Int;

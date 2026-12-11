@@ -1,0 +1,54 @@
+import "Srl/Console";
+import "Srl/String";
+import "Apm";
+Apm.importPackage("Alusus/Posix@0.1");
+use Srl;
+
+// Reads `count` bytes from a descriptor and prints them.
+func printRead(label: CharsPtr, fd: Int[32], count: Int) {
+    def buf: array[Char, 16];
+    var n: ArchInt = Posix.read(fd, buf~ptr, count);
+    if n < 0 n = 0;
+    buf(n) = 0;
+    Console.print("%s: %s\n", label, buf~ptr);
+}
+
+func main {
+    var path: CharsPtr = "/tmp/alusus_posix_positions.txt";
+    // 420 is 0644 in octal: read and write for the owner, read for everyone else.
+    var out: Int[32] = Posix.open(path, Posix.O_WRONLY | Posix.O_CREAT | Posix.O_TRUNC, 420);
+    Posix.writeAll(out, "0123456789", 10);
+    Posix.close(out);
+
+    // A descriptor inherited through fork shares its position with the parent.
+    var fd: Int[32] = Posix.open(path, Posix.O_RDONLY);
+    Posix.flush(0);
+    if Posix.fork() == 0 {
+        printRead("Child read", fd, 4);
+        Posix.flush(0);
+        Posix.exitNow(0);
+    }
+    def status: Int[32];
+    Posix.waitpid(-1, status~ptr, 0);
+    printRead("Parent read after the child", fd, 3);
+    Console.print("Position: %i\n", Posix.seek(fd, 0, Posix.SEEK_CUR));
+
+    // Opening the file again gives a separate position. The path is found from the descriptor.
+    def link: array[Char, 64];
+    String.assign(link~ptr, "/proc/self/fd/%i", fd);
+    def target: array[Char, 256];
+    var n: ArchInt = Posix.readLink(link~ptr, target~ptr, 255);
+    if n < 0 n = 0;
+    target(n) = 0;
+    Console.print("The descriptor refers to: %s\n", target~ptr);
+    var other: Int[32] = Posix.open(target~ptr, Posix.O_RDONLY);
+    printRead("Read from a new open", other, 3);
+    Posix.seek(other, -2, Posix.SEEK_END);
+    printRead("Read after seeking to 2 before the end", other, 2);
+
+    Posix.close(fd);
+    Posix.close(other);
+    Posix.unlink(path);
+}
+
+main();

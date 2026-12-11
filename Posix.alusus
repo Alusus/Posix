@@ -1,7 +1,8 @@
 /**
  * @file Posix.alusus
- * Declarations of POSIX functions for managing processes, file descriptors, and
- * signals.
+ * Declarations of POSIX functions for managing processes, files, file
+ * descriptors, signals, clocks, file change notifications, and Unix domain
+ * sockets.
  *
  * @copyright Copyright (C) 2026 Sarmad Khalid Abdullah
  *
@@ -35,8 +36,11 @@ module Posix {
     def POLLERR: 8;
     def POLLHUP: 16;
 
+    def SIGHUP: 1;
+    def SIGINT: 2;
     def SIGKILL: 9;
     def SIGPIPE: 13;
+    def SIGTERM: 15;
 
     // Handler values for `signal`.
     def SIG_DFL: 0;
@@ -46,11 +50,79 @@ module Posix {
 
     // Linux only.
     def PR_SET_PDEATHSIG: 1;
+    def PR_SET_CHILD_SUBREAPER: 36;
+
+    // Commands and flags for `fcntl`.
+    def F_GETFD: 1;
+    def F_SETFD: 2;
+    def F_GETFL: 3;
+    def F_SETFL: 4;
+    def FD_CLOEXEC: 1;
+    def O_NONBLOCK: 2048;
+
+    // Flags for `open` (Linux values).
+    def O_RDONLY: 0;
+    def O_WRONLY: 1;
+    def O_RDWR: 2;
+    def O_CREAT: 64;
+    def O_TRUNC: 512;
+    def O_APPEND: 1024;
+    def O_CLOEXEC: 524288;
+
+    // Where `seek` counts the offset from.
+    def SEEK_SET: 0;
+    def SEEK_CUR: 1;
+    def SEEK_END: 2;
+
+    // Clocks for `getClockTime`.
+    def CLOCK_REALTIME: 0;
+    def CLOCK_MONOTONIC: 1;
+
+    // Flags and events for the inotify functions (Linux only).
+    def IN_NONBLOCK: 2048;
+    def IN_CLOEXEC: 524288;
+    def IN_MODIFY: 0x2;
+    def IN_ATTRIB: 0x4;
+    def IN_CLOSE_WRITE: 0x8;
+    def IN_MOVED_FROM: 0x40;
+    def IN_MOVED_TO: 0x80;
+    def IN_CREATE: 0x100;
+    def IN_DELETE: 0x200;
+    def IN_DELETE_SELF: 0x400;
+    def IN_MOVE_SELF: 0x800;
+    def IN_Q_OVERFLOW: 0x4000;
+    def IN_IGNORED: 0x8000;
+    def IN_ONLYDIR: 0x1000000;
+    def IN_ISDIR: 0x40000000;
+
+    // Sockets.
+    def AF_UNIX: 1;
+    def SOCK_STREAM: 1;
 
     class PollFd {
         def fd: Int[32];
         def events: Int[16];
         def revents: Int[16];
+    }
+
+    class TimeSpec {
+        def sec: Int[64];
+        def nsec: Int[64];
+    }
+
+    // The fixed part of an inotify event. It's followed in the buffer by `len` bytes holding the null terminated
+    // name of the file, padded with zeros.
+    class InotifyEvent {
+        def wd: Int[32];
+        def mask: Word[32];
+        def cookie: Word[32];
+        def len: Word[32];
+    }
+
+    // The address of a Unix domain socket (Linux layout).
+    class UnixSocketAddress {
+        def family: Word[16];
+        def path: array[Char, 108];
     }
 
     @expname[fork] func fork(): Int[32];
@@ -71,6 +143,55 @@ module Posix {
     @expname[getpid] func getpid(): Int[32];
     @expname[chdir] func chdir(path: CharsPtr): Int[32];
     @expname[getcwd] func getcwd(buf: CharsPtr, size: ArchWord): CharsPtr;
+    @expname[fcntl] func fcntl(fd: Int[32], command: Int[32], arg: ArchInt): Int[32];
+    @expname[clock_gettime] func getClockTime(clockId: Int[32], time: ptr[TimeSpec]): Int[32];
+    @expname[unlink] func unlink(path: CharsPtr): Int[32];
+    @expname[open] func open(path: CharsPtr, flags: Int[32]): Int[32];
+    @expname[open] func open(path: CharsPtr, flags: Int[32], mode: Word[32]): Int[32];
+    @expname[lseek] func seek(fd: Int[32], offset: Int[64], whence: Int[32]): Int[64];
+    @expname[readlink] func readLink(path: CharsPtr, buf: ptr, size: ArchWord): ArchInt;
+    @expname[inotify_init1] func inotifyInit(flags: Int[32]): Int[32];
+    @expname[inotify_add_watch] func inotifyAddWatch(fd: Int[32], path: CharsPtr, mask: Word[32]): Int[32];
+    @expname[inotify_rm_watch] func inotifyRmWatch(fd: Int[32], wd: Int[32]): Int[32];
+    @expname[socket] func socket(domain: Int[32], type: Int[32], protocol: Int[32]): Int[32];
+    @expname[bind] func bind(fd: Int[32], address: ptr, addressSize: Word[32]): Int[32];
+    @expname[listen] func listen(fd: Int[32], backlog: Int[32]): Int[32];
+    @expname[accept] func accept(fd: Int[32], address: ptr, addressSize: ptr[Word[32]]): Int[32];
+    @expname[connect] func connect(fd: Int[32], address: ptr, addressSize: Word[32]): Int[32];
+
+    // Helpers for the status filled by `waitpid`.
+    func didExit(status: Int[32]): Bool {
+        return (status & 0x7f) == 0;
+    }
+
+    func getExitCode(status: Int[32]): Int[32] {
+        return (status >> 8) & 0xff;
+    }
+
+    func wasSignaled(status: Int[32]): Bool {
+        var sig: Int[32] = status & 0x7f;
+        return sig != 0 && sig != 0x7f;
+    }
+
+    func getTermSignal(status: Int[32]): Int[32] {
+        return status & 0x7f;
+    }
+
+    // Sets the close-on-exec flag of a file descriptor, so programs started with `execvp` don't inherit it.
+    func setCloseOnExec(fd: Int[32]): Bool {
+        var flags: Int[32] = fcntl(fd, F_GETFD, 0);
+        if flags < 0 return false;
+        return fcntl(fd, F_SETFD, (flags | FD_CLOEXEC)~cast[ArchInt]) == 0;
+    }
+
+    // Fills a Unix socket address with the given path. Returns false if the path is too long.
+    func makeUnixSocketAddress(path: CharsPtr, address: ref[UnixSocketAddress]): Bool {
+        var length: ArchInt = String.getLength(path);
+        if length >= 108 return false;
+        address.family = AF_UNIX;
+        String.copy(address.path~ptr~cast[ptr[Char]], path~cast[ptr[Char]]);
+        return true;
+    }
 
     // Writes the whole buffer, retrying after partial writes. Returns false if the write fails.
     func writeAll(fd: Int[32], buf: CharsPtr, count: ArchInt): Bool {

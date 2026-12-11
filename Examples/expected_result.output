@@ -13,6 +13,21 @@ Got a valid process id: yes
 Current directory: /
 prctl succeeded: yes
 Written directly to a duplicate of STDOUT
+>>>>>> file_changes.alusus
+Watching: yes
+Created: notes.txt
+Written: notes.txt
+Took less than 10 seconds: yes
+>>>>>> unix_socket.alusus
+Received: Hello over a Unix socket
+The client exited with code 7
+>>>>>> file_positions.alusus
+Child read: 0123
+Parent read after the child: 456
+Position: 7
+The descriptor refers to: /tmp/alusus_posix_positions.txt
+Read from a new open: 012
+Read after seeking to 2 before the end: 89
 >>>>>> أنبوب.أسس
 استلمت العملية الأصل: مرحبا من العملية الفرع!
 رمز خروج العملية الفرع: 0
@@ -28,3 +43,18 @@ Written directly to a duplicate of STDOUT
 المجلد الحالي: /
 نجح التحكم بالعملية: نعم
 كُتب مباشرة في نسخة من المخرج القياسي
+>>>>>> تغييرات_الملفات.أسس
+تجري المراقبة: نعم
+أُنشئ: notes.txt
+كُتب: notes.txt
+استغرق أقل من 10 ثوان: نعم
+>>>>>> مقبس_يونكس.أسس
+المستلم: Hello over a Unix socket
+خرج العميل بالرمز 7
+>>>>>> مواضع_الملفات.أسس
+قرأ الفرع: 0123
+قرأ الأصل بعد الفرع: 456
+الموضع: 7
+يشير الواصف إلى: /tmp/alusus_posix_positions_ar.txt
+قُرئ من فتح جديد: 012
+قُرئ بعد الانتقال إلى ما قبل النهاية بـ2: 89
