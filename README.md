@@ -14,7 +14,7 @@ available on Linux.
 
 ```
 import "Apm";
-Apm.importPackage("Alusus/Posix@0.1");
+Apm.importPackage("Alusus/Posix@1.0");
 ```
 
 ## Example
@@ -25,7 +25,7 @@ The following example forks a child process that sends a message to its parent t
 import "Srl/Console";
 import "Srl/String";
 import "Apm";
-Apm.importPackage("Alusus/Posix@0.1");
+Apm.importPackage("Alusus/Posix@1.0");
 use Srl;
 
 func main {
@@ -89,7 +89,7 @@ link the repository into the examples' local package folder first:
 ```
 cd Examples
 mkdir -p .apm/Alusus
-ln -s "$(pwd)/.." ".apm/Alusus/Posix@0.1"
+ln -s "$(pwd)/.." ".apm/Alusus/Posix@1.0"
 alusus test_all.alusus
 ```
 

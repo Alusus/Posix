@@ -1,6 +1,6 @@
 import "Srl/Console";
 import "Apm";
-Apm.importPackage("Alusus/Posix@0.1");
+Apm.importPackage("Alusus/Posix@1.0");
 use Srl;
 
 func yesNo(b: Bool): CharsPtr {
